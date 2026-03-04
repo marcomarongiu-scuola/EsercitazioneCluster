@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Luoghi Culturali di Napoli</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+          crossorigin=""/>
+    
+    <!-- Marker Cluster CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+    
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+        }
+        
+        #map {
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        .leaflet-popup-content {
+            max-width: 300px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .popup-image {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            margin-bottom: 10px;
+            border-radius: 4px;
+        }
+        
+        .popup-title {
+            font-weight: bold;
+            font-size: 16px;
+            margin-bottom: 5px;
+            color: #333;
+        }
+        
+        .popup-details {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        
+        .popup-address {
+            font-style: italic;
+            color: #777;
+            margin-bottom: 10px;
+        }
+        
+        .popup-link {
+            display: block;
+            text-align: center;
+            background-color: #4CAF50;
+            color: white;
+            padding: 8px 12px;
+            text-decoration: none;
+            border-radius: 4px;
+            margin-top: 10px;
+        }
+        
+        .popup-link:hover {
+            background-color: #45a049;
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+            crossorigin=""></script>
+    
+    <!-- Marker Cluster JS -->
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+    
+    <!-- jQuery per caricare JSON -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    
+    <script>
+        // Inizializza la mappa centrata su Napoli
+        var map = L.map('map').setView([40.8518, 14.2681], 13);
+        
+        // Aggiungi il layer OpenStreetMap
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+        
+        // 1. Dichiarazione del gruppo di marker cluster
+        var markers = L.markerClusterGroup({
+            maxClusterRadius: 50, // Raggio massimo per il clustering
+            spiderfyOnMaxZoom: true, // "Spiderfy" i marker allo zoom massimo
+            showCoverageOnHover: true, // Mostra l'area coperta al passaggio del mouse
+            zoomToBoundsOnClick: true // Zoom sui bounds del cluster al click
+        });
+        
+        // 2. Caricamento del file GeoJSON
+        $.getJSON('./luoghi_cultura_napoli.geojson', function(data) {
+            L.geoJson(data, {
+                pointToLayer: function (feature, latlng) {
+                    // Controlla se c'è un'immagine disponibile
+                    var fotografia = '';
+                    if (feature.properties.imageUrl) {
+                        fotografia = '<img class="popup-image" src="' + feature.properties.imageUrl + '" alt="' + feature.properties.nome + '"/>';
+                    }
+                    
+                    // Crea il contenuto del popup
+                    var popupContent = '<div class="popup-content">';
+                    popupContent += fotografia;
+                    popupContent += '<div class="popup-title">' + (feature.properties.nome || 'Edicola') + '</div>';
+                    
+                    if (feature.properties.tipologia) {
+                        popupContent += '<div class="popup-details"><strong>Tipo:</strong> ' + feature.properties.tipologia + '</div>';
+                    }
+                    
+                    if (feature.properties.quartiere) {
+                        popupContent += '<div class="popup-details"><strong>Quartiere:</strong> ' + feature.properties.quartiere + '</div>';
+                    }
+                    
+                    if (feature.properties.indirizzo) {
+                        popupContent += '<div class="popup-address"><strong>Indirizzo:</strong> ' + feature.properties.indirizzo + '</div>';
+                    }
+                    
+                    if (feature.properties.storia) {
+                        popupContent += '<div class="popup-details"><strong>Storia:</strong> ' + feature.properties.storia.substring(0, 150) + '...</div>';
+                    }
+                    
+                    if (feature.properties.dettaglio) {
+                        popupContent += '<a class="popup-link" href="' + feature.properties.dettaglio + '" target="_blank">Maggiori dettagli</a>';
+                    }
+                    
+                    popupContent += '</div>';
+                    
+                    // 3. Stilizzazione del marker con icone personalizzate
+                    var iconPath = 'icons/' + feature.properties.tipologia + '.png';
+                    
+                    // Icona personalizzata con fallback a icona predefinita
+                    var customIcon = L.icon({
+                        iconUrl: iconPath,
+                        iconSize: [30, 30],
+                        iconAnchor: [15, 30],
+                        popupAnchor: [0, -30]
+                    });
+                    
+                    var defaultIcon = L.icon({
+                        iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+                        iconSize: [25, 41],
+                        iconAnchor: [12, 41],
+                        popupAnchor: [1, -34]
+                    });
+                    
+                    // Crea il marker con icona personalizzata
+                    var marker = L.marker(latlng, {
+                        icon: customIcon
+                    }).bindPopup(popupContent);
+                    
+                    // Gestione errore nell'icona personalizzata
+                    marker.on('add', function() {
+                        var img = new Image();
+                        img.onerror = function() {
+                            marker.setIcon(defaultIcon);
+                        };
+                        img.src = iconPath;
+                    });
+                    
+                    // Aggiunge il marker al gruppo cluster
+                    markers.addLayer(marker);
+                    
+                    return marker;
+                }
+            });
+            
+            // Aggiunge il gruppo di marker alla mappa
+            map.addLayer(markers);
+            
+            // Aggiunge un controllo layer per mostrare/nascondere i marker
+            var overlayMaps = {
+                "Luoghi Culturali": markers
+            };
+            L.control.layers(null, overlayMaps, { collapsed: false }).addTo(map);
+            
+        }).fail(function(jqxhr, textStatus, error) {
+            console.error("Errore nel caricamento del GeoJSON: ", textStatus, error);
+            alert("Errore nel caricamento dei dati. Controlla la console per maggiori dettagli.");
+        });
+        
+        // Aggiunge un controllo per la ricerca dei luoghi (semplificato)
+        L.Control.Search = L.Control.extend({
+            onAdd: function(map) {
+                var container = L.DomUtil.create('div', 'leaflet-bar leaflet-control leaflet-control-custom');
+                container.innerHTML = '<input type="text" placeholder="Cerca luogo..." style="width: 200px; padding: 5px; border: 1px solid #ccc; border-radius: 4px;">';
+                container.style.backgroundColor = 'white';
+                container.style.padding = '5px';
+                
+                var input = container.querySelector('input');
+                
+                input.addEventListener('keyup', function(e) {
+                    if (e.key === 'Enter') {
+                        // Qui andrebbe implementata una logica di ricerca più avanzata
+                        alert('Funzionalità di ricerca implementabile');
+                    }
+                });
+                
+                return container;
+            }
+        });
+        
+        new L.Control.Search({ position: 'topright' }).addTo(map);
+        
+        // Aggiunge un controllo per la legenda
+        var legend = L.control({position: 'bottomright'});
+        legend.onAdd = function (map) {
+            var div = L.DomUtil.create('div', 'info legend');
+            div.innerHTML += '<h4>Tipologie</h4>';
+            div.innerHTML += '<div><img src="icons/edicola.png" style="width: 15px; height: 15px; margin-right: 5px;"> Edicola</div>';
+            div.innerHTML += '<div><img src="icons/monumento.png" style="width: 15px; height: 15px; margin-right: 5px;"> Monumento</div>';
+            div.innerHTML += '<div><img src="icons/guglia.png" style="width: 15px; height: 15px; margin-right: 5px;"> Guglia</div>';
+            div.innerHTML += '<div><img src="icons/fontana.png" style="width: 15px; height: 15px; margin-right: 5px;"> Fontana</div>';
+            div.style.backgroundColor = 'white';
+            div.style.padding = '10px';
+            div.style.borderRadius = '5px';
+            return div;
+        };
+        legend.addTo(map);
+    </script>
+</body>
+</html>
